@@ -10,7 +10,9 @@ The first prototype focuses on cameras, simple subject markers, and export/print
 - Rotate cameras with an on-canvas handle.
 - Show camera number badges and translucent direction cones.
 - Add and drag subject markers for hosts or guests.
-- Edit camera metadata: number, label, shot type, input/server, lens/objective, and notes.
+- Switch between English and Finnish UI labels.
+- Edit camera metadata: number, label, shot size, zoom level, and notes.
+- View Finnish `kuvakoko` reference images for `ELK`, `LK`, `PLK`, `PK`, `LPK`, `LKK`, and `YK`.
 - Persist the current plan in browser localStorage.
 - Export the visual plan as PNG.
 - Print or save a clean PDF layout with a camera list.
