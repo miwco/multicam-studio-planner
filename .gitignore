@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.playwright-mcp/
+*.tsbuildinfo
+studio-plan-*.png
+camera_plan_examples_music_centre/
