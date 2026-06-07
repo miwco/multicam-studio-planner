@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .playwright-mcp/
+.chrome-*/
 *.tsbuildinfo
 studio-plan-*.png
 camera_plan_examples_music_centre/

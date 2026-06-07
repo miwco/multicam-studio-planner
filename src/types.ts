@@ -1,15 +1,14 @@
 export type ObjectType = "camera" | "subject";
 
-export type ShotType = "CU" | "MCU" | "MS" | "WS" | "OTS";
+export type ShotType = "ELK" | "LK" | "PLK" | "PK" | "LPK" | "LKK" | "YK";
 
 export type Camera = {
   id: string;
   type: "camera";
   number: number;
   label: string;
-  shotType: ShotType | string;
-  inputNumber: string;
-  lens: string;
+  shotType: ShotType;
+  zoomLevel: string;
   notes: string;
   x: number;
   y: number;

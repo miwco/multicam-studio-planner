@@ -3,10 +3,13 @@ import {
   Copy,
   Download,
   Grid3X3,
+  Info,
+  Languages,
   Printer,
   RotateCcw,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import Konva from "konva";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +34,8 @@ import {
   seedPlan,
   STORAGE_KEY,
 } from "./plan";
+import { copy, LANGUAGE_KEY, type Language } from "./i18n";
+import { SHOT_SIZES, ZOOM_PRESETS } from "./shotSizes";
 import type { Camera as CameraPlan, Selection, ShotType, StudioPlan, SubjectMarker } from "./types";
 
 const STAGE_WIDTH = 1200;
@@ -38,7 +43,6 @@ const STAGE_HEIGHT = 780;
 const ROOM = { x: 70, y: 58, width: 1060, height: 660 };
 const GRID_SIZE = 82.5;
 const CAMERA_COLORS = ["#0f9f9c", "#f59e0b", "#2587d8", "#15a391", "#7c3aed", "#dc2626"];
-const SHOT_TYPES: ShotType[] = ["CU", "MCU", "MS", "WS", "OTS"];
 
 const selectionColor = "#0f9f9c";
 
@@ -57,6 +61,10 @@ function isTextInput(target: Element | null) {
 
   const tag = target.tagName.toLowerCase();
   return tag === "input" || tag === "textarea" || tag === "select" || target.hasAttribute("contenteditable");
+}
+
+function loadLanguage(): Language {
+  return window.localStorage.getItem(LANGUAGE_KEY) === "en" ? "en" : "fi";
 }
 
 function nextCameraNumber(plan: StudioPlan) {
@@ -259,6 +267,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 type InspectorProps = {
+  language: Language;
   selectedCamera?: CameraPlan;
   selectedSubject?: SubjectMarker;
   cameras: CameraPlan[];
@@ -267,9 +276,11 @@ type InspectorProps = {
   onSelect: (selection: Selection) => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  onOpenShotInfo: () => void;
 };
 
 function Inspector({
+  language,
   selectedCamera,
   selectedSubject,
   cameras,
@@ -278,26 +289,31 @@ function Inspector({
   onSelect,
   onDelete,
   onDuplicate,
+  onOpenShotInfo,
 }: InspectorProps) {
-  const selectedLabel = selectedCamera ? `Camera ${selectedCamera.number}` : selectedSubject?.name ?? "Nothing";
+  const t = copy[language];
+  const selectedLabel = selectedCamera ? `${language === "fi" ? "Kamera" : "Camera"} ${selectedCamera.number}` : selectedSubject?.name ?? t.nothing;
+  const zoomIsPreset = selectedCamera ? ZOOM_PRESETS.includes(selectedCamera.zoomLevel) : true;
 
   return (
     <aside className="inspector" aria-label="Properties panel">
       <div className="inspector-header">
         <div className="selected-title">
           {selectedCamera ? <Camera size={25} /> : <UserRound size={25} />}
-          <span>Selected: {selectedLabel}</span>
+          <span>
+            {t.selected}: {selectedLabel}
+          </span>
         </div>
         {(selectedCamera || selectedSubject) && (
-          <button className="icon-button" type="button" onClick={() => onSelect(null)} aria-label="Deselect">
-            x
+          <button className="icon-button" type="button" onClick={() => onSelect(null)} aria-label={t.deselect}>
+            <X size={22} />
           </button>
         )}
       </div>
 
       {selectedCamera ? (
         <div className="property-form">
-          <Field label="Camera number">
+          <Field label={t.cameraNumber}>
             <input
               type="number"
               min={1}
@@ -305,35 +321,62 @@ function Inspector({
               onChange={(event) => onUpdateCamera(selectedCamera.id, { number: Number(event.target.value) || 1 })}
             />
           </Field>
-          <Field label="Label">
+          <Field label={t.cameraName}>
             <input value={selectedCamera.label} onChange={(event) => onUpdateCamera(selectedCamera.id, { label: event.target.value })} />
           </Field>
-          <Field label="Shot type">
-            <select value={selectedCamera.shotType} onChange={(event) => onUpdateCamera(selectedCamera.id, { shotType: event.target.value })}>
-              {SHOT_TYPES.map((shot) => (
-                <option value={shot} key={shot}>
-                  {shot}
-                </option>
-              ))}
-            </select>
+          <Field label={t.shotSize}>
+            <div className="field-inline">
+              <select value={selectedCamera.shotType} onChange={(event) => onUpdateCamera(selectedCamera.id, { shotType: event.target.value as ShotType })}>
+                {SHOT_SIZES.map((shot) => (
+                  <option value={shot.code} key={shot.code}>
+                    {shot.code}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="square-action" onClick={onOpenShotInfo} aria-label={t.info} title={t.info}>
+                <Info size={18} />
+              </button>
+            </div>
           </Field>
-          <Field label="Input / server">
-            <input value={selectedCamera.inputNumber} onChange={(event) => onUpdateCamera(selectedCamera.id, { inputNumber: event.target.value })} />
+          <Field label={t.zoom}>
+            <div className="zoom-field">
+              <select
+                value={zoomIsPreset ? selectedCamera.zoomLevel : "custom"}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onUpdateCamera(selectedCamera.id, { zoomLevel: value === "custom" ? selectedCamera.zoomLevel : value });
+                }}
+              >
+                {ZOOM_PRESETS.map((zoom) => (
+                  <option value={zoom} key={zoom}>
+                    {zoom}
+                  </option>
+                ))}
+                <option value="custom">{t.custom}</option>
+              </select>
+              <input
+                value={selectedCamera.zoomLevel}
+                onChange={(event) => onUpdateCamera(selectedCamera.id, { zoomLevel: event.target.value })}
+                list="zoom-presets"
+              />
+              <datalist id="zoom-presets">
+                {ZOOM_PRESETS.map((zoom) => (
+                  <option value={zoom} key={zoom} />
+                ))}
+              </datalist>
+            </div>
           </Field>
-          <Field label="Lens / objective">
-            <input value={selectedCamera.lens} onChange={(event) => onUpdateCamera(selectedCamera.id, { lens: event.target.value })} />
-          </Field>
-          <Field label="Notes">
+          <Field label={t.notes}>
             <textarea value={selectedCamera.notes} onChange={(event) => onUpdateCamera(selectedCamera.id, { notes: event.target.value })} />
           </Field>
           <div className="inspector-actions">
             <button type="button" className="secondary-button" onClick={onDuplicate}>
               <Copy size={17} />
-              Duplicate
+              {t.duplicate}
             </button>
             <button type="button" className="danger-button" onClick={onDelete}>
               <Trash2 size={17} />
-              Delete
+              {t.delete}
             </button>
           </div>
         </div>
@@ -341,19 +384,19 @@ function Inspector({
 
       {selectedSubject ? (
         <div className="property-form">
-          <Field label="Name">
+          <Field label={t.subjectName}>
             <input value={selectedSubject.name} onChange={(event) => onUpdateSubject(selectedSubject.id, { name: event.target.value })} />
           </Field>
-          <Field label="Role">
+          <Field label={t.role}>
             <input value={selectedSubject.role} onChange={(event) => onUpdateSubject(selectedSubject.id, { role: event.target.value })} />
           </Field>
-          <Field label="Notes">
+          <Field label={t.notes}>
             <textarea value={selectedSubject.notes} onChange={(event) => onUpdateSubject(selectedSubject.id, { notes: event.target.value })} />
           </Field>
           <div className="inspector-actions">
             <button type="button" className="danger-button" onClick={onDelete}>
               <Trash2 size={17} />
-              Delete
+              {t.delete}
             </button>
           </div>
         </div>
@@ -361,21 +404,21 @@ function Inspector({
 
       {!selectedCamera && !selectedSubject ? (
         <div className="empty-selection">
-          <p>No selection</p>
+          <p>{t.nothing}</p>
         </div>
       ) : null}
 
       <section className="camera-table-section">
-        <h2>Camera list</h2>
+        <h2>{t.cameraList}</h2>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>No</th>
-                <th>Label</th>
-                <th>Shot</th>
-                <th>Input</th>
-                <th>Lens</th>
+                <th>{t.label}</th>
+                <th>{t.shotSize}</th>
+                <th>{t.zoom}</th>
+                <th>{t.notes}</th>
               </tr>
             </thead>
             <tbody>
@@ -395,8 +438,8 @@ function Inspector({
                     </td>
                     <td>{camera.label}</td>
                     <td>{camera.shotType}</td>
-                    <td>{camera.inputNumber}</td>
-                    <td>{camera.lens}</td>
+                    <td>{camera.zoomLevel}</td>
+                    <td>{camera.notes}</td>
                   </tr>
                 ))}
             </tbody>
@@ -407,21 +450,50 @@ function Inspector({
   );
 }
 
-function PrintDocument({ plan, image }: { plan: StudioPlan; image: string }) {
+function ShotInfoModal({ language, onClose }: { language: Language; onClose: () => void }) {
+  const t = copy[language];
+
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <section className="shot-modal" role="dialog" aria-modal="true" aria-labelledby="shot-modal-title" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <h2 id="shot-modal-title">{t.shotReference}</h2>
+          <button type="button" className="icon-button" onClick={onClose} aria-label={t.close}>
+            <X size={22} />
+          </button>
+        </div>
+        <div className="shot-grid">
+          {SHOT_SIZES.map((shot) => (
+            <article className="shot-card" key={shot.code}>
+              <img src={shot.image} alt={`${shot.code} ${language === "fi" ? shot.nameFi : shot.nameEn}`} />
+              <div>
+                <strong>{shot.code}</strong>
+                <span>{language === "fi" ? shot.nameFi : shot.nameEn}</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function PrintDocument({ plan, image, language }: { plan: StudioPlan; image: string; language: Language }) {
+  const t = copy[language];
+
   return (
     <div className="print-document" aria-hidden="true">
-      <h1>Studio Camera Plan</h1>
+      <h1>{t.studioCameraPlan}</h1>
       {image ? <img src={image} alt="Studio layout export" /> : null}
-      <h2>Camera List</h2>
+      <h2>{t.cameraList}</h2>
       <table>
         <thead>
           <tr>
-            <th>Camera number</th>
-            <th>Label</th>
-            <th>Shot type</th>
-            <th>Input / server</th>
-            <th>Lens / objective</th>
-            <th>Notes</th>
+            <th>{t.cameraNumber}</th>
+            <th>{t.label}</th>
+            <th>{t.shotSize}</th>
+            <th>{t.zoom}</th>
+            <th>{t.notes}</th>
           </tr>
         </thead>
         <tbody>
@@ -433,8 +505,7 @@ function PrintDocument({ plan, image }: { plan: StudioPlan; image: string }) {
                 <td>{camera.number}</td>
                 <td>{camera.label}</td>
                 <td>{camera.shotType}</td>
-                <td>{camera.inputNumber}</td>
-                <td>{camera.lens}</td>
+                <td>{camera.zoomLevel}</td>
                 <td>{camera.notes}</td>
               </tr>
             ))}
@@ -446,9 +517,11 @@ function PrintDocument({ plan, image }: { plan: StudioPlan; image: string }) {
 
 export default function App() {
   const [plan, setPlan] = useState<StudioPlan>(() => loadPlan());
+  const [language, setLanguage] = useState<Language>(() => loadLanguage());
   const [selection, setSelection] = useState<Selection>({ type: "camera", id: "cam-1" });
   const [showGrid, setShowGrid] = useState(true);
   const [rotatingCameraId, setRotatingCameraId] = useState<string | null>(null);
+  const [shotInfoOpen, setShotInfoOpen] = useState(false);
   const [printImage, setPrintImage] = useState("");
   const [stageScale, setStageScale] = useState(1);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
@@ -462,10 +535,15 @@ export default function App() {
     () => (selection?.type === "subject" ? plan.subjects.find((subject) => subject.id === selection.id) : undefined),
     [plan.subjects, selection],
   );
+  const t = copy[language];
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
   }, [plan]);
+
+  useEffect(() => {
+    window.localStorage.setItem(LANGUAGE_KEY, language);
+  }, [language]);
 
   useEffect(() => {
     const node = canvasWrapRef.current;
@@ -536,22 +614,21 @@ export default function App() {
       ...selectedCamera,
       id: `cam-${crypto.randomUUID()}`,
       number: nextCameraNumber(plan),
-      label: `${selectedCamera.label} copy`,
-      inputNumber: String(nextCameraNumber(plan)),
+      label: `${selectedCamera.label} ${language === "fi" ? "kopio" : "copy"}`,
       x: clamp(selectedCamera.x + 46, ROOM.x + 36, ROOM.x + ROOM.width - 36),
       y: clamp(selectedCamera.y + 46, ROOM.y + 36, ROOM.y + ROOM.height - 36),
     };
 
     setPlan((current) => ({ ...current, cameras: [...current.cameras, duplicate] }));
     setSelection({ type: "camera", id: duplicate.id });
-  }, [plan, selectedCamera]);
+  }, [language, plan, selectedCamera]);
 
   const clearPlan = useCallback(() => {
-    if (window.confirm("Clear all cameras and subject markers from this plan?")) {
+    if (window.confirm(t.clearConfirm)) {
       setPlan(emptyPlan());
       setSelection(null);
     }
-  }, []);
+  }, [t.clearConfirm]);
 
   const resetSeed = useCallback(() => {
     const next = seedPlan();
@@ -651,27 +728,31 @@ export default function App() {
           <div className="toolbar-actions">
             <button type="button" onClick={addCamera}>
               <Camera size={20} />
-              Add camera
+              {t.addCamera}
             </button>
             <button type="button" onClick={addSubject}>
               <UserRound size={20} />
-              Add subject
+              {t.addSubject}
             </button>
             <button type="button" className={showGrid ? "active" : ""} onClick={() => setShowGrid((value) => !value)}>
               <Grid3X3 size={20} />
-              Grid
+              {t.grid}
             </button>
             <button type="button" onClick={downloadPng}>
               <Download size={20} />
-              Export PNG
+              {t.exportPng}
             </button>
             <button type="button" onClick={printPlan}>
               <Printer size={20} />
-              Print / PDF
+              {t.printPdf}
             </button>
             <button type="button" className="danger-toolbar" onClick={clearPlan}>
               <Trash2 size={20} />
-              Clear plan
+              {t.clearPlan}
+            </button>
+            <button type="button" className="language-toggle" onClick={() => setLanguage((current) => (current === "fi" ? "en" : "fi"))}>
+              <Languages size={20} />
+              {language === "fi" ? "FI" : "EN"}
             </button>
           </div>
         </header>
@@ -719,7 +800,7 @@ export default function App() {
                   ))}
                   <Label x={ROOM.x + 16} y={ROOM.y + ROOM.height - 34}>
                     <Tag fill="#ffffff" stroke="#e2e8f0" cornerRadius={4} />
-                    <Text text="Empty room template" padding={8} fill="#64748b" fontSize={13} />
+                    <Text text={t.emptyRoom} padding={8} fill="#64748b" fontSize={13} />
                   </Label>
                 </Layer>
               </Stage>
@@ -735,6 +816,7 @@ export default function App() {
           </section>
 
           <Inspector
+            language={language}
             selectedCamera={selectedCamera}
             selectedSubject={selectedSubject}
             cameras={plan.cameras}
@@ -743,10 +825,12 @@ export default function App() {
             onSelect={setSelection}
             onDelete={deleteSelected}
             onDuplicate={duplicateSelectedCamera}
+            onOpenShotInfo={() => setShotInfoOpen(true)}
           />
         </main>
       </div>
-      <PrintDocument plan={plan} image={printImage} />
+      {shotInfoOpen ? <ShotInfoModal language={language} onClose={() => setShotInfoOpen(false)} /> : null}
+      <PrintDocument plan={plan} image={printImage} language={language} />
     </>
   );
 }
